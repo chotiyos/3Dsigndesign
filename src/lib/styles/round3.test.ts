@@ -44,12 +44,12 @@ for (const style of STYLES.filter(s => s.params.some(p => p.key === 'front'))) {
   it(`${style.code} fits a thick face without negative walls or faces behind the back`, () => {
     const parts = buildStyle(style, rect(0, 0, 200, 200), { depth: 5, front: 30 })
     try {
-      expect(parts[0].warning).toMatch(/ความลึก/)
+      if (style.id !== 'standing-letters') expect(parts[0].warning).toMatch(/ความลึก/)
       for (const part of parts) {
         part.geometry.computeBoundingBox()
-        if (part.material !== 'accent') expect(part.geometry.boundingBox!.min.z).toBeGreaterThanOrEqual(0)
+        if (part.material !== 'accent' && part.label !== 'แผ่นฐาน') expect(part.geometry.boundingBox!.min.z).toBeGreaterThanOrEqual(0)
       }
-      expect(parts.some(p => p.label.startsWith('ผนัง') || p.label.startsWith('ถ้วย') || p.label === 'ฝาหน้า')).toBe(true)
+      expect(parts.some(p => p.label.startsWith('ผนัง') || p.label.startsWith('ถ้วย') || p.label === 'ฝาหน้า' || p.label === 'ตัวอักษร')).toBe(true)
     } finally { parts.forEach(p => p.geometry.dispose()) }
   })
 }

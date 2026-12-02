@@ -80,8 +80,8 @@ describe('round 2 connected supports', () => {
       expect(stem.geometry.boundingBox!.max.z).toBeGreaterThan(cap.geometry.boundingBox!.min.z)
     } finally { parts.forEach(p => p.geometry.dispose()) }
   })
-  it('audits all 52 styles and preserves fixed hardware ranges', () => {
-    expect(STYLES).toHaveLength(52)
+  it('audits all 57 styles and preserves fixed hardware ranges', () => {
+    expect(STYLES).toHaveLength(57)
     expect(findStyle('keycap').params.map(p => p.max)).toEqual([40, 16, 3])
     for (const style of STYLES.filter(s => s.usesArt && s.id !== 'keycap')) {
       for (const param of style.params) {

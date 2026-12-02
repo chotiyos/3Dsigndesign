@@ -2,6 +2,7 @@ import { bounds, center, type Region } from '../geo2d'
 import { HARDWARE_STYLES } from './hardware'
 import { LIT_STYLES } from './lit'
 import { applyRear } from './rear'
+import { FITTING_STYLES, FRAME_STYLES, STANDING_STYLES } from './sets'
 import { SLEEVE_STYLE } from './sleeve'
 import { BOX_STYLES, DECO_STYLES, DESK_STYLES, GIFT_STYLES, MINI_STYLES } from './more'
 import type { SignPart, StyleDef } from './types'
@@ -15,10 +16,13 @@ export const STYLES: StyleDef[] = [
   SLEEVE_STYLE,
   ...MINI_STYLES,
   ...DESK_STYLES,
+  ...STANDING_STYLES,
   ...BOX_STYLES,
   ...DECO_STYLES,
   ...GIFT_STYLES,
+  ...FRAME_STYLES,
   ...HARDWARE_STYLES,
+  ...FITTING_STYLES,
 ]
 
 export function findStyle(id: string | null | undefined): StyleDef {
@@ -55,6 +59,8 @@ export function buildStyle(style: StyleDef, art: Region, values: Record<string, 
   if (style.id === 'front-brow') requiredDepth = Math.max(requiredDepth, v.browT + 0.8)
   // This one works out its own depth from its face, back and tongue.
   if (style.id === 'front-sleeve') requiredDepth = 0
+  // Standing letters only hold panels when they are light boxes.
+  if (style.id === 'standing-letters') requiredDepth = v.kind ? (v.kind === 2 ? 2 : 1) * v.front + 6 : 0
   const adjustedDepth = v.depth < requiredDepth
   if (adjustedDepth) v.depth = requiredDepth
   const parts = style.build({ art: centred, box: bounds(centred), v })

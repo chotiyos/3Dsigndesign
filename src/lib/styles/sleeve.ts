@@ -16,13 +16,13 @@ const CLOSED = 0
 const RIDGE = 1
 const REAR_BROW = 2
 
-interface Level { region: Region; z0: number; z1: number }
+export interface Level { region: Region; z0: number; z1: number }
 
 /**
  * A solid from levels stacked bottom to top. Neighbours overlap by a hair and
  * alternate levels are a hair smaller, so each stays a clean closed shell.
  */
-function stack(levels: Level[]) {
+export function stack(levels: Level[]) {
   return merge(levels
     .filter((l) => l.region.length && l.z1 - l.z0 > 0.005)
     .map((l, i) => extrude(i % 2 ? offset(l.region, -0.01) : l.region, l.z1 - l.z0 + (i ? 0.02 : 0), l.z0 - (i ? 0.02 : 0))))
