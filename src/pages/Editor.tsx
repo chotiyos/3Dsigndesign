@@ -1145,6 +1145,28 @@ export default function Editor() {
                   )}
                 </div>
               )}
+              {style.presets && (
+                <div className="option-card">
+                  <div className="option-head">
+                    <span>
+                      <span className="option-kicker">กดเลือกหน้ากับหลังพร้อมกัน ค่าอื่นไม่เปลี่ยน</span>
+                      <span className="option-title">แม่แบบ</span>
+                    </span>
+                  </div>
+                  <div className="seg seg-small seg-grid" role="group" aria-label="แม่แบบ">
+                    {style.presets.map((preset) => (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        aria-pressed={Object.entries(preset.values).every(([key, value]) => values[key] === value)}
+                        onClick={() => setDraft((d) => ({ ...d, values: { ...d.values, [style.id]: { ...cleanValues(style, d.values[style.id]), ...preset.values } } }))}
+                      >
+                        {preset.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {style.params.filter((param) => !param.when).map((param) => {
                 const range = (def: typeof param) => (
                   <Range
@@ -1175,7 +1197,7 @@ export default function Editor() {
                   return (
                     <div key={param.key} className="option-card" data-on={on || undefined}>
                       <div className="option-head">{heading}</div>
-                      <div className="seg seg-small" role="group" aria-label={param.label}>
+                      <div className={`seg seg-small${(param.choices?.length ?? 0) > 4 ? ' seg-grid' : ''}`} role="group" aria-label={param.label}>
                         {(param.choices ?? []).map((choice, i) => (
                           <button key={choice} type="button" aria-pressed={values[param.key] === i} onClick={() => setValue(param.key, i)}>
                             {choice}

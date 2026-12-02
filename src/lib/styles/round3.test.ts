@@ -49,7 +49,7 @@ for (const style of STYLES.filter(s => s.params.some(p => p.key === 'front'))) {
         part.geometry.computeBoundingBox()
         if (part.material !== 'accent') expect(part.geometry.boundingBox!.min.z).toBeGreaterThanOrEqual(0)
       }
-      expect(parts.some(p => p.label.startsWith('ผนัง') || p.label.startsWith('ถ้วย'))).toBe(true)
+      expect(parts.some(p => p.label.startsWith('ผนัง') || p.label.startsWith('ถ้วย') || p.label === 'ฝาหน้า')).toBe(true)
     } finally { parts.forEach(p => p.geometry.dispose()) }
   })
 }

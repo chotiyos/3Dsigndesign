@@ -184,7 +184,7 @@ describe('preview / manufacturing file consistency', () => {
       }
     } finally { parts.forEach(p => p.geometry.dispose()) }
   })
-  it('covers the complete 51-style catalogue', () => expect(STYLES).toHaveLength(51))
+  it('covers the complete 52-style catalogue', () => expect(STYLES).toHaveLength(52))
   for (const style of STYLES) for (const height of [30, 600]) {
     it(`${style.code} ${height} mm: defaults and every geometry choice`, () => {
       const defaults = defaultValues(style)

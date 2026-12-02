@@ -2,6 +2,7 @@ import { bounds, center, type Region } from '../geo2d'
 import { HARDWARE_STYLES } from './hardware'
 import { LIT_STYLES } from './lit'
 import { applyRear } from './rear'
+import { SLEEVE_STYLE } from './sleeve'
 import { BOX_STYLES, DECO_STYLES, DESK_STYLES, GIFT_STYLES, MINI_STYLES } from './more'
 import type { SignPart, StyleDef } from './types'
 
@@ -11,6 +12,7 @@ export { applyRear, keyhole, rearHoles } from './rear'
 
 export const STYLES: StyleDef[] = [
   ...LIT_STYLES,
+  SLEEVE_STYLE,
   ...MINI_STYLES,
   ...DESK_STYLES,
   ...BOX_STYLES,
@@ -51,6 +53,8 @@ export function buildStyle(style: StyleDef, art: Region, values: Record<string, 
   if (style.id === 'infinity-mirror') requiredDepth = 2 * (v.front + 6)
   if (style.id === 'double-sided-box') requiredDepth = 2 * v.front + 4
   if (style.id === 'front-brow') requiredDepth = Math.max(requiredDepth, v.browT + 0.8)
+  // This one works out its own depth from its face, back and tongue.
+  if (style.id === 'front-sleeve') requiredDepth = 0
   const adjustedDepth = v.depth < requiredDepth
   if (adjustedDepth) v.depth = requiredDepth
   const parts = style.build({ art: centred, box: bounds(centred), v })

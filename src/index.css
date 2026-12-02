@@ -3486,3 +3486,13 @@ input[type='range'] {
 .page td {
   overflow-wrap: break-word;
 }
+
+/* Many choices: an even grid that wraps, instead of one squeezed row. */
+.seg.seg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}
+.seg.seg-grid button {
+  min-width: 0;
+  white-space: normal;
+}

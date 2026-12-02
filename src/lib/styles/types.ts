@@ -91,6 +91,8 @@ export interface StyleDef {
   /** false when the style is a stand-alone part that ignores the artwork. */
   usesArt: boolean
   params: ParamDef[]
+  /** Ready combinations, shown as buttons above the settings. */
+  presets?: { name: string; values: Record<string, number> }[]
   build: (ctx: StyleContext) => SignPart[]
 }
 

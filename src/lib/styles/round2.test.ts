@@ -10,7 +10,9 @@ const scaled = (height: number) => spaced.map(poly => poly.map(([x, y]) => [x * 
 describe('round 2 connected supports', () => {
   for (const style of STYLES) {
     it(`${style.code} preserves defaults, printable minimums and fixed hardware ranges`, () => {
-      const before = baseline.find(s => s.code === style.code)!
+      // Styles added after the baseline was taken have nothing to preserve.
+      const before = baseline.find(s => s.code === style.code)
+      if (!before) return
       for (const param of style.params) {
         const old = before.params.find(p => p.key === param.key)!
         expect(param.value).toBe(old.value)
@@ -78,8 +80,8 @@ describe('round 2 connected supports', () => {
       expect(stem.geometry.boundingBox!.max.z).toBeGreaterThan(cap.geometry.boundingBox!.min.z)
     } finally { parts.forEach(p => p.geometry.dispose()) }
   })
-  it('audits all 51 styles and preserves fixed hardware ranges', () => {
-    expect(STYLES).toHaveLength(51)
+  it('audits all 52 styles and preserves fixed hardware ranges', () => {
+    expect(STYLES).toHaveLength(52)
     expect(findStyle('keycap').params.map(p => p.max)).toEqual([40, 16, 3])
     for (const style of STYLES.filter(s => s.usesArt && s.id !== 'keycap')) {
       for (const param of style.params) {
