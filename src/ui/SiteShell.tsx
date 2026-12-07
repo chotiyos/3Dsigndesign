@@ -9,6 +9,7 @@ const NAV = [
   { href: '/lightbox', label: 'กล่องไฟจากรูป' },
   // The keychain pages live under the gifts category (its keychain tab).
   { href: '/gifts', label: 'ของขวัญใส่ชื่อ', also: ['/keychain', '/clicker', '/twotone'] },
+  { href: '/lamp', label: 'โคมไฟ LED' },
   { href: '/files', label: 'ไฟล์ 3D สำเร็จรูป' },
   { href: '/gen', label: 'โมเดลจาก AI' },
   { href: '/how-to', label: 'วิธีใช้' },
@@ -85,6 +86,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
               <Link href="/clicker">พวงกุญแจปุ่มคีย์บอร์ด</Link>
               <Link href="/twotone">พวงกุญแจชื่อสองสี</Link>
               <Link href="/gifts">ของขวัญใส่ชื่อ</Link>
+              <Link href="/lamp">โคมไฟ LED</Link>
               <Link href="/gen">โมเดลจาก AI</Link>
               <Link href="/files">ไฟล์ 3D สำเร็จรูป</Link>
               <Link href="/plugin">ปลั๊กอิน</Link>

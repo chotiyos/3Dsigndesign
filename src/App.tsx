@@ -14,6 +14,7 @@ const Keychain = lazy(() => import('./pages/Keychain'))
 const Clicker = lazy(() => import('./pages/Clicker'))
 const TwoTone = lazy(() => import('./pages/TwoTone'))
 const Gifts = lazy(() => import('./pages/Gifts'))
+const Lamp = lazy(() => import('./pages/Lamp'))
 
 function Loading() {
   return (
@@ -46,6 +47,7 @@ export default function App() {
   else if (path === '/clicker') page = <Clicker />
   else if (path === '/twotone') page = <TwoTone />
   else if (path === '/gifts') page = <Gifts />
+  else if (path === '/lamp') page = <Lamp />
   else if (path.startsWith('/gifts/')) page = <Gifts id={path.slice('/gifts/'.length)} />
   else if (path === '/how-to') page = <HowTo />
   else if (path === '/plugin') page = <Plugin />

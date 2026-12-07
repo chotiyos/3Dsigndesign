@@ -6,7 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import type { SignPart } from '../lib/styles'
-import { MATERIAL_COLORS, makeMaterial, studioEnvironment } from './materials'
+import { MATERIAL_COLORS, glowMaterial, makeMaterial, studioEnvironment } from './materials'
 import { buildScene, disposeScene, sceneActive, type SceneOptions } from './scene'
 
 export interface Callout {
@@ -298,7 +298,7 @@ export function Viewer(props: ViewerProps) {
       mesh.position.z = part.explode * explodeMM
       const color = colors?.[part.code] ?? MATERIAL_COLORS[part.material]
       ;(mesh.material as THREE.Material).dispose()
-      mesh.material = part.image ? imageMaterial(part.image, night) : makeMaterial(part.material, color, night, part.backlit)
+      mesh.material = part.image ? imageMaterial(part.image, night) : (part.glow && night ? glowMaterial(color) : makeMaterial(part.material, color, night, part.backlit))
       if (edges && !entry.edges) {
         entry.edges = new THREE.LineSegments(
           new THREE.EdgesGeometry(part.geometry, 35),

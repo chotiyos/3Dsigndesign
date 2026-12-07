@@ -44,6 +44,8 @@ export interface SignPart {
    * glows in its own colour at this strength, 0 to 1.
    */
   backlit?: number
+  /** Preview only: a lamp shade lit from inside, brightest where the wall faces the eye. */
+  glow?: boolean
   /** Preview only: an image URL drawn on the part using its texture coordinates. */
   image?: string
   /** Shown in the editor when the style had to adjust the user's settings. */

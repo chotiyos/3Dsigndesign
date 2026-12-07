@@ -28,6 +28,25 @@ export const MATERIAL_NAMES: Record<MaterialId, string> = {
 }
 
 /** Scene material for a part. At night, light-carrying parts glow. */
+/**
+ * A shade lit from inside. Light leaves the wall most strongly straight towards
+ * the eye and fades at grazing angles, so fins, ribs and plates read as bright
+ * faces with darker edges instead of one flat glowing shape.
+ */
+export function glowMaterial(color: string): THREE.Material {
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.25), roughness: 0.6, emissive: new THREE.Color(color), emissiveIntensity: 1 })
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      float facing = abs(dot(normalize(normal), normalize(vViewPosition)));
+      totalEmissiveRadiance *= 0.18 + 1.05 * pow(facing, 1.6);`,
+    )
+  }
+  m.customProgramCacheKey = () => 'lamp-glow'
+  return m
+}
+
 export function makeMaterial(material: MaterialId, color: string, night: boolean, backlit = 0): THREE.Material {
   const c = new THREE.Color(color)
   // A thin colour layer in front of a light passes that colour.
