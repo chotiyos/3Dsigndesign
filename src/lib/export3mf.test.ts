@@ -11,6 +11,13 @@ const part = (code: string, label: string, material: SignPart['material'], x: nu
 const all = (xml: string, re: RegExp) => [...xml.matchAll(re)]
 
 describe('3MF export', () => {
+  it('removes XML-forbidden characters from user-supplied names', () => {
+    const p = part('A', 'label\u0001', 'print', 0)
+    const xml = strFromU8(unzipSync(build3mf([p], {}, 'name\u0000test'))['3D/3dmodel.model'])
+    expect([...xml].some((c) => c.charCodeAt(0) < 32 && !'\t\n\r'.includes(c))).toBe(false)
+    expect(xml).toContain('nametest')
+    p.geometry.dispose()
+  })
   it('writes each printed part as its own coloured body inside one object, in millimetres', () => {
     const parts = [part('A', 'ฐาน', 'print', 0), part('B', 'ตัวอักษร <1>', 'accent', 20), part('C', 'ไฟเส้น', 'led', 40)]
     const files = unzipSync(build3mf(parts, { A: '#ff8800', B: '#123abc' }, 'ชื่อ & ทดสอบ'))

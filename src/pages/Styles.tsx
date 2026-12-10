@@ -69,7 +69,8 @@ export function StylesIndex() {
 }
 
 export function StyleDetail({ id }: { id: string }) {
-  const style = STYLES.find((s) => s.id === id)
+  // Customers often type the catalogue code (A17) rather than the page name.
+  const style = STYLES.find((s) => s.id === id) ?? STYLES.find((s) => s.code.toLowerCase() === id.toLowerCase())
   useTitle(style ? `${style.code} ${style.name}` : 'ไม่พบแบบป้าย')
   const [fontId, setFontId] = useState('kanit-bold')
   const { font } = useFont(fontId)

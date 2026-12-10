@@ -75,6 +75,13 @@ describe('two-tone name keychain', () => {
     expect(model.rows.length).toBe(2)
   })
 
+  it('makes the big letter exactly the height picked', () => {
+    for (const f of fonts) for (const text of ['Mali', 'Ploy', 'มะลิ']) for (const big of [40, 62]) {
+      const model = buildTwoTone(f, opts({ mode: 'initial', text, big, loop: false }), colours)
+      expect(model.height, text).toBeCloseTo(big, 0)
+      model.parts.forEach((p) => p.geometry.dispose())
+    }
+  })
   it('warns when the initial mode has no usable letter, or the font lacks one', () => {
     expect(buildTwoTone(fonts[0], opts({ mode: 'initial', text: '2026' }), colours).warning).toMatch(/พยัญชนะ/)
     expect(buildTwoTone(fonts[0], opts({ text: 'A漢' }), colours).warning).toMatch(/ฟอนต์นี้ไม่มี/)

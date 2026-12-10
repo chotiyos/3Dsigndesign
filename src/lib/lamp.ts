@@ -394,6 +394,11 @@ export function buildLamp(o: LampOptions, colours: LampColours = DEFAULT_LAMP_CO
     const list = parts.done()
     return { parts: list, colours: tintsFor(list, colours), width: size.width, height: size.height, warning: notes.join(' · ') || undefined }
   }
+  const minimumBase = o.ledH + POCKET.deep + 0.6
+  if (o.baseH < minimumBase) {
+    o = { ...o, baseH: minimumBase }
+    notes.push(`เพิ่มความสูงฐานเป็น ${minimumBase.toFixed(1)} มม. เพื่อให้มีพื้นใต้ไฟ LED`)
+  }
   const shell = o.style === 'upload' && uploaded ? uploaded : buildShell(o, notes)
   notes.push(...(o.style === 'upload' && uploaded ? uploaded.notes : []))
   const inner0 = outline(shell.inner, 0)
@@ -411,7 +416,11 @@ export function buildLamp(o: LampOptions, colours: LampColours = DEFAULT_LAMP_CO
   const list = parts.done()
   let maxR = 0
   for (let j = 0; j < 120; j++) for (let i = 0; i <= 10; i++) maxR = Math.max(maxR, shell.outer((j / 120) * TAU, (i / 10) * shell.height))
-  return { parts: list, colours: tintsFor(list, colours), width: maxR * 2, height: o.baseH + shell.height, warning: notes.join(' · ') || undefined }
+  const base = list[0]?.geometry
+  base?.computeBoundingBox()
+  const box = base?.boundingBox
+  const width = box ? Math.max(maxR * 2, box.max.x - box.min.x, box.max.y - box.min.y) : maxR * 2
+  return { parts: list, colours: tintsFor(list, colours), width, height: o.baseH + shell.height, warning: notes.join(' · ') || undefined }
 }
 
 export function tintsFor(parts: SignPart[], c: LampColours) {
@@ -424,6 +433,11 @@ export function tintsFor(parts: SignPart[], c: LampColours) {
 export function parseMesh(name: string, data: ArrayBuffer): Float32Array {
   const bytes = new Uint8Array(data)
   const head = new TextDecoder().decode(bytes.slice(0, 256))
+  const checked = (values: number[] | Float32Array) => {
+    const result = new Float32Array(values)
+    if (result.length % 9 || !result.every(Number.isFinite)) throw new Error('Invalid mesh')
+    return result
+  }
   if (/\.obj$/i.test(name)) {
     const text = new TextDecoder().decode(bytes)
     const v: number[][] = []
@@ -434,23 +448,30 @@ export function parseMesh(name: string, data: ArrayBuffer): Float32Array {
       else if (p[0] === 'f') {
         const idx = p.slice(1).map((s) => {
           const n = parseInt(s.split('/')[0], 10)
-          return n < 0 ? v.length + n : n - 1
+          const index = n < 0 ? v.length + n : n - 1
+          if (!Number.isInteger(index) || index < 0 || index >= v.length) throw new Error('Invalid mesh')
+          return index
         })
         for (let i = 1; i + 1 < idx.length; i++) for (const k of [idx[0], idx[i], idx[i + 1]]) out.push(...(v[k] ?? [0, 0, 0]))
       }
     }
-    return new Float32Array(out)
+    return checked(out)
   }
   const view = new DataView(data)
   const count = bytes.length >= 84 ? view.getUint32(80, true) : 0
-  if (bytes.length === 84 + count * 50 || !/^\s*solid/i.test(head)) {
+  // Some exporters pad binary files past the declared triangles; only too short is broken.
+  const binary = () => {
+    if (bytes.length < 84 + count * 50) throw new Error('Invalid mesh')
     const out = new Float32Array(count * 9)
     for (let i = 0; i < count; i++) for (let k = 0; k < 9; k++) out[i * 9 + k] = view.getFloat32(84 + i * 50 + 12 + k * 4, true)
-    return out
+    return checked(out)
   }
+  if (bytes.length === 84 + count * 50 || !/^\s*solid/i.test(head)) return binary()
   const text = new TextDecoder().decode(bytes)
   const nums = [...text.matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)].flatMap((m) => [+m[1], +m[2], +m[3]])
-  return new Float32Array(nums)
+  // A binary file whose header happens to start with "solid" (some CAD tools write that), padded at the end.
+  if (!nums.length && count > 0 && bytes.length >= 84 + count * 50) return binary()
+  return checked(nums)
 }
 
 /**

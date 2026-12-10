@@ -353,12 +353,14 @@ export function buildLightbox(
     const floor = diff(shape, hole)
     // One piece: the side frame with the divider across its middle. It prints
     // standing on its bottom edge, so the divider is a wall, not a bridge.
-    const body = merge([
+    const bodySections = [
       extrude(frame, o.depth - notchH, 0),
       ...(notchH > 0 ? [extrude(diff(frame, notch), notchH, o.depth - notchH)] : []),
       extrude(floor, o.back * 2, o.depth),
       extrude(frame, o.depth, o.depth + o.back * 2),
-    ])
+    ]
+    const body = merge(bodySections)
+    bodySections.forEach((section) => section.dispose())
     parts
       .solid('กรอบพร้อมแผ่นกั้นกลาง', 'print', body, 0)
       // Keeps letter B free, so the diffuser stays C as in a one-sided box.

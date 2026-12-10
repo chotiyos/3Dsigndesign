@@ -440,6 +440,14 @@ input[type='range'] {
 .cover-field {
   display: grid;
   gap: 6px;
+  min-width: 0;
+}
+
+/* The font list names are long; without this the select sizes to the longest one and widens a phone screen. */
+.cover-field input,
+.cover-field select {
+  width: 100%;
+  min-width: 0;
 }
 
 .cover-field span,

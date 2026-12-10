@@ -25,3 +25,11 @@ it('describes purchased lights, sheet cuts and printed walls correctly in the st
   const viewer = tree.find(n => n.type === 'viewer')
   viewer?.props.parts.forEach((p: any) => p.geometry.dispose())
 })
+
+it('opens a style by its catalogue code too', () => {
+  for (const id of ['A17', 'a17']) {
+    const tree = nodes(StyleDetail({ id }))
+    expect(tree.find((n) => n.type === 'h1')?.props.children).toBe('ฝาหน้าสวมฝาหลัง แยกสี')
+    tree.find((n) => n.type === 'viewer')?.props.parts.forEach((p: any) => p.geometry.dispose())
+  }
+})

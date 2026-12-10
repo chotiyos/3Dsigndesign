@@ -185,7 +185,8 @@ export function buildTwoTone(font: LoadedFont, o: TwoToneOptions, colours: TwoTo
     // Boolean operations have a physical area cutoff: scale before unioning.
     const bigUnit = layoutRows(font, [first], new Map())
     const bb0 = bounds(bigUnit)
-    let big = offset(union(grow(bigUnit, H / bb0.h)), 0.6)
+    // Rounded 0.6 mm all round afterwards, so scale to 1.2 mm less: the finished letter is the height the customer picked.
+    let big = offset(union(grow(bigUnit, (H - 1.2) / bb0.h)), 0.6)
     if (islands(big).length > 1) {
       // Join detached Thai descenders (ฐ/ญ) while retaining letter counters.
       const counters = big.filter((poly) => regionArea([poly]) < 0).map((poly) => poly.slice().reverse())

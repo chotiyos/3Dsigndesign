@@ -3,7 +3,12 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as THREE from 'three'
 import type { SignPart } from './styles'
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+/** Characters XML 1.0 forbids (most control characters, U+FFFE, U+FFFF): a name with one makes the file unreadable. */
+const xmlSafe = (c: string) => {
+  const n = c.codePointAt(0)!
+  return !((n < 32 && n !== 9 && n !== 10 && n !== 13) || n === 0xfffe || n === 0xffff)
+}
+const esc = (s: string) => [...s].filter(xmlSafe).join('').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** A colour as 3MF wants it: #RRGGBBAA. */
 function colour3mf(hex: string | undefined) {

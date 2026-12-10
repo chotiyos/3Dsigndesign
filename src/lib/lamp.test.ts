@@ -35,6 +35,28 @@ function audit(o: LampOptions) {
 }
 
 describe('lamp shades', () => {
+  it('reports a width that includes the base margin', () => {
+    const model = buildLamp(styled('fins', { baseMargin: 20 }))
+    try {
+      const base = model.parts.find((p) => p.label === 'ฐาน')!
+      base.geometry.computeBoundingBox()
+      const box = base.geometry.boundingBox!
+      expect(model.width + 0.01).toBeGreaterThanOrEqual(Math.max(box.max.x - box.min.x, box.max.y - box.min.y))
+    } finally { model.parts.forEach((p) => p.geometry.dispose()) }
+  })
+  it('keeps a floor under a puck thicker than the selected base', () => {
+    const model = buildLamp(styled('fins', { baseH: 12, ledH: 25 }))
+    try {
+      const base = model.parts.find((p) => p.label === 'ฐาน')!
+      const led = model.parts.find((p) => p.material === 'led')!
+      base.geometry.computeBoundingBox()
+      led.geometry.computeBoundingBox()
+      expect(base.geometry.boundingBox!.min.z).toBeGreaterThanOrEqual(0)
+      expect(led.geometry.boundingBox!.min.z).toBeGreaterThanOrEqual(0.6)
+      expect(model.height).toBeGreaterThan(212)
+      expect(model.warning).toBeTruthy()
+    } finally { model.parts.forEach((p) => p.geometry.dispose()) }
+  })
   for (const style of LAMP_STYLES.filter((s) => s.id !== 'spotlight' && s.id !== 'upload').map((s) => s.id)) {
     for (const extra of [{}, { height: 80, width: 72 }, { height: 300, width: 220, depth: 20 }, { count: 3 }, { count: 72 }, { twist: 1, wave: 1 }, { twist: -1 }, { wall: 1.2 }, { wall: 3 }] as Partial<LampOptions>[]) {
       it(`${style} ${JSON.stringify(extra)}: wall at least 0.8 mm, no overhang past 45°, foot clears the LED ring`, () => {
@@ -99,6 +121,13 @@ describe('lamp shades', () => {
 })
 
 describe('uploaded models', () => {
+  it('rejects truncated binary STL and non-finite OBJ coordinates', () => {
+    const truncated = new ArrayBuffer(84)
+    new DataView(truncated).setUint32(80, 100, true)
+    expect(() => parseMesh('bad.stl', truncated)).toThrow()
+    const obj = 'v NaN 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'
+    expect(() => parseMesh('bad.obj', new TextEncoder().encode(obj).buffer)).toThrow()
+  })
   const stl = (geometry: BoxGeometry | SphereGeometry) => {
     const g = geometry.toNonIndexed()
     const pos = g.getAttribute('position')
@@ -110,6 +139,13 @@ describe('uploaded models', () => {
   }
   it('reads binary STL and OBJ', () => {
     expect(parseMesh('a.stl', stl(new BoxGeometry(10, 10, 10))).length).toBe(12 * 9)
+    // Padded past the declared triangles, with and without a header that starts with "solid".
+    const box = new Uint8Array(stl(new BoxGeometry(10, 10, 10)))
+    const padded = new Uint8Array(box.length + 7)
+    padded.set(box)
+    expect(parseMesh('pad.stl', padded.buffer).length).toBe(12 * 9)
+    padded.set(new TextEncoder().encode('solid exported by CAD'), 0)
+    expect(parseMesh('pad.stl', padded.buffer).length).toBe(12 * 9)
     const obj = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf 1 2 4\nf 1 3 4\nf 2 3 4\n'
     expect(parseMesh('a.obj', new TextEncoder().encode(obj).buffer).length).toBe(4 * 9)
   })

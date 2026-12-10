@@ -23,9 +23,12 @@ export interface Level { region: Region; z0: number; z1: number }
  * alternate levels are a hair smaller, so each stays a clean closed shell.
  */
 export function stack(levels: Level[]) {
-  return merge(levels
+  const pieces = levels
     .filter((l) => l.region.length && l.z1 - l.z0 > 0.005)
-    .map((l, i) => extrude(i % 2 ? offset(l.region, -0.01) : l.region, l.z1 - l.z0 + (i ? 0.02 : 0), l.z0 - (i ? 0.02 : 0))))
+    .map((l, i) => extrude(i % 2 ? offset(l.region, -0.01) : l.region, l.z1 - l.z0 + (i ? 0.02 : 0), l.z0 - (i ? 0.02 : 0)))
+  const result = merge(pieces)
+  pieces.forEach((piece) => piece.dispose())
+  return result
 }
 
 /** Discs of radius `r` on every vertex of `art` that turns more than `deg`. */
