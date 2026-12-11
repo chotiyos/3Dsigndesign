@@ -156,6 +156,8 @@ export function buildScene(parts: SignPart[], box: THREE.Box3, o: SceneOptions):
   group.add(boxAt(floorMat, left, right, floor - 20, floor, back - 20, box.max.z + 2600))
 
   if (o.mount === 'wall' || o.mount === 'standoff') {
+    // The wall's face, for lighting it from the sign at night.
+    group.userData.wallZ = back
     group.add(boxAt(wallMat, left, right, floor, top, back - 60, back))
     // A shop door beside the sign, 0.9 x 2.1 m.
     const dx = box.max.x + 450
@@ -217,4 +219,137 @@ export function disposeScene(group: THREE.Object3D) {
   geometries.forEach((geometry) => geometry.dispose())
   materials.forEach((material) => material.dispose())
   group.removeFromParent()
+}
+
+/** Where a sign's light leaves it, for lighting the wall around it at night. */
+export interface GlowSpot {
+  x: number
+  y: number
+  z: number
+  /** Larger side of the glowing piece, mm. */
+  size: number
+  /** Light that shines back onto the wall (halo letters), not out of the face. */
+  rear: boolean
+  /** The part's explode factor, so the spot follows it. */
+  explode: number
+  /** Codes of the parts it comes from, to switch it off with them. */
+  codes: string[]
+}
+
+/** At most this many wall lights; each adds shader cost. */
+export const MAX_GLOW_SPOTS = 12
+
+/**
+ * One spot per glowing piece (each letter's LED strip or lit face), merged
+ * left to right into at most MAX_GLOW_SPOTS.
+ */
+export function glowSpots(parts: SignPart[], box: THREE.Box3): GlowSpot[] {
+  if (box.isEmpty()) return []
+  const midZ = (box.min.z + box.max.z) / 2
+  const raw: (GlowSpot & { area: number })[] = []
+  for (const part of parts) {
+    const lit = part.material === 'led' || part.material === 'opal' || part.material === 'opalprint' || (part.backlit ?? 0) > 0
+    if (!lit) continue
+    part.geometry.computeBoundingBox()
+    const pb = part.geometry.boundingBox
+    if (!pb || pb.isEmpty()) continue
+    const z = (pb.min.z + pb.max.z) / 2
+    const rear = part.material === 'led' && z < midZ
+    const pieces = part.profile ? islands(part.profile.region) : []
+    const outlines = pieces.length ? pieces.map((p) => bounds(p)) : [{ cx: (pb.min.x + pb.max.x) / 2, cy: (pb.min.y + pb.max.y) / 2, w: pb.max.x - pb.min.x, h: pb.max.y - pb.min.y }]
+    for (const b of outlines) {
+      if (b.w <= 0 && b.h <= 0) continue
+      raw.push({ x: b.cx, y: b.cy, z, size: Math.max(b.w, b.h), rear, explode: part.explode, codes: [part.code], area: Math.max(b.w * b.h, 1) })
+    }
+  }
+  raw.sort((a, b) => a.x - b.x)
+  const n = Math.min(MAX_GLOW_SPOTS, raw.length)
+  const spots: GlowSpot[] = []
+  for (let g = 0; g < n; g++) {
+    const group = raw.slice(Math.floor((g * raw.length) / n), Math.floor(((g + 1) * raw.length) / n))
+    const area = group.reduce((s, p) => s + p.area, 0)
+    const at = (k: 'x' | 'y' | 'z') => group.reduce((s, p) => s + p[k] * p.area, 0) / area
+    const minX = Math.min(...group.map((p) => p.x - p.size / 2))
+    const maxX = Math.max(...group.map((p) => p.x + p.size / 2))
+    spots.push({ x: at('x'), y: at('y'), z: at('z'), size: Math.max(maxX - minX, ...group.map((p) => p.size)), rear: group.some((p) => p.rear), explode: group[0].explode, codes: [...new Set(group.flatMap((p) => p.codes))] })
+  }
+  return spots
+}
+
+/**
+ * The soft ring of light a halo-lit sign throws on the wall behind it: the
+ * rear LED outline, blurred by how far the light travels to the wall. Returns
+ * a plane mesh (in sign mm, facing +z) with an additive glow texture, or null
+ * when the sign has no rear light. Call disposeHalo when done.
+ */
+export function haloPlane(parts: SignPart[], box: THREE.Box3, wallZ: number): THREE.Mesh | null {
+  if (box.isEmpty() || typeof document === 'undefined') return null
+  const midZ = (box.min.z + box.max.z) / 2
+  const regions: Region[] = []
+  let lightZ = -Infinity
+  for (const part of parts) {
+    if (part.material !== 'led' || !part.profile) continue
+    part.geometry.computeBoundingBox()
+    const pb = part.geometry.boundingBox
+    if (!pb || (pb.min.z + pb.max.z) / 2 >= midZ) continue
+    regions.push(part.profile.region)
+    lightZ = Math.max(lightZ, pb.min.z)
+  }
+  if (!regions.length) return null
+  // Outer outlines only: light leaves every inner edge of the letter, so the
+  // wall glows from the whole letter shape, counters included.
+  const signed = (poly: Point[]) => poly.reduce((a, [x, y], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; return a + x * y2 - x2 * y }, 0) / 2
+  const flat = regions.flat()
+  const biggest = flat.reduce((best, poly) => (Math.abs(signed(poly)) > Math.abs(signed(best)) ? poly : best), flat[0])
+  const outer = Math.sign(signed(biggest))
+  const all = flat.filter((poly) => Math.sign(signed(poly)) === outer)
+  const b = bounds(all)
+  if (b.w <= 0 || b.h <= 0) return null
+  // Light spreads further the further the strip stands off the wall.
+  const gap = Math.max(5, lightZ - wallZ)
+  const blur = Math.min(Math.max(gap * 0.55, 6), Math.max(b.w, b.h) * 0.25)
+  const pad = blur * 2.5
+  const w = b.w + pad * 2
+  const h = b.h + pad * 2
+  const px = Math.min(1024, Math.max(128, Math.round(Math.max(w, h) * 2))) / Math.max(w, h)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(8, Math.ceil(w * px))
+  canvas.height = Math.max(8, Math.ceil(h * px))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  // Draw the outline off the canvas and keep only its blurred shadow, which
+  // blurs the same way in every browser.
+  const shift = canvas.width + 50
+  ctx.shadowColor = '#ffffff'
+  ctx.shadowBlur = blur * px
+  ctx.shadowOffsetX = shift
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  for (const poly of all) {
+    poly.forEach(([x, y], i) => {
+      const cx = (x - b.minX + pad) * px - shift
+      const cy = canvas.height - (y - b.minY + pad) * px
+      if (i === 0) ctx.moveTo(cx, cy)
+      else ctx.lineTo(cx, cy)
+    })
+    ctx.closePath()
+  }
+  ctx.fill('nonzero')
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  const geometry = new THREE.PlaneGeometry(w, h)
+  const material = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ffffff', emissiveMap: texture, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.position.set(b.cx, b.cy, wallZ + 0.4)
+  mesh.renderOrder = 0
+  mesh.userData.texture = texture
+  mesh.name = 'halo'
+  return mesh
+}
+
+export function disposeHalo(mesh: THREE.Mesh) {
+  mesh.geometry.dispose()
+  ;(mesh.material as THREE.Material).dispose()
+  ;(mesh.userData.texture as THREE.Texture | undefined)?.dispose()
+  mesh.removeFromParent()
 }

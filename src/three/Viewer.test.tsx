@@ -18,6 +18,7 @@ function state() {
     controls: { target: new THREE.Vector3(), update: vi.fn() },
     grid: new THREE.GridHelper(), scene: new THREE.Scene(), hemi: new THREE.HemisphereLight(), key: new THREE.DirectionalLight(),
     renderer: { domElement: canvas, render: vi.fn() }, composer: { render: vi.fn() }, backdrop: null,
+    bloom: { strength: 0, radius: 0, threshold: 0 }, spots: [], wallLights: new THREE.Group(), halo: null,
   } as any
 }
 function render(s: any, surround?: any, captureRef?: any) {

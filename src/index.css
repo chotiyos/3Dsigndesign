@@ -3504,3 +3504,103 @@ input[type='range'] {
   min-width: 0;
   white-space: normal;
 }
+
+/* Light panel: LED colour swatches, rainbow and a custom colour. */
+.light-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.light-swatch {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--swatch, #fff);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--swatch, #fff) 70%, transparent);
+  cursor: pointer;
+}
+
+.light-swatch[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.light-swatch:focus-visible,
+.light-custom:focus-within {
+  outline: 2px solid var(--signal, var(--ink));
+  outline-offset: 2px;
+}
+
+.light-rainbow {
+  background: conic-gradient(#ff3030, #ffd81f, #27e36a, #28c8ff, #3b63ff, #a64dff, #ff4fb8, #ff3030);
+  box-shadow: none;
+}
+
+.light-custom {
+  display: inline-flex;
+  overflow: hidden;
+  background: conic-gradient(from 45deg, #fff, #ccc, #fff);
+  box-shadow: none;
+}
+
+.light-custom::after {
+  content: '+';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.light-custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.light-name {
+  color: var(--ink-2);
+}
+
+.ed-light-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ed-light-foot .btn {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  /* One scrolling row of colours, so the sign stays in view while choosing. */
+  .light-swatches {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    flex: none;
+    min-height: 38px;
+    padding: 4px 4px;
+    scrollbar-width: none;
+  }
+
+  .light-swatch {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+  }
+
+  .ed-light .light-name,
+  .ed-light .range-hint {
+    display: none;
+  }
+}

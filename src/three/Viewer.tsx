@@ -6,8 +6,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import type { SignPart } from '../lib/styles'
-import { MATERIAL_COLORS, glowMaterial, makeMaterial, studioEnvironment } from './materials'
-import { buildScene, disposeScene, sceneActive, type SceneOptions } from './scene'
+import { MATERIAL_COLORS, RAINBOW, bloomFor, glowMaterial, lightUp, makeMaterial, rainbowColor, studioEnvironment, type LightSettings } from './materials'
+import { buildScene, disposeHalo, disposeScene, glowSpots, haloPlane, sceneActive, type GlowSpot, type SceneOptions } from './scene'
 
 export interface Callout {
   code: string
@@ -22,6 +22,8 @@ export interface ViewerProps {
   hidden?: ReadonlySet<string>
   colors?: Readonly<Record<string, string>>
   night?: boolean
+  /** Light colour, brightness, glow spread and rainbow mode, used at night. */
+  light?: LightSettings
   grid?: boolean
   edges?: boolean
   /** Re-frames the camera whenever this changes. Parameter edits keep the view. */
@@ -56,13 +58,18 @@ interface SceneState {
   key: THREE.DirectionalLight
   backdrop: THREE.Texture | null
   surroundings: THREE.Group | null
+  /** Where the sign's light leaves it, and the lights that wash the wall from there. */
+  spots: GlowSpot[]
+  wallLights: THREE.Group
+  /** Blurred ring of light on the wall behind halo letters. */
+  halo: THREE.Mesh | null
   framedKey?: string
 }
 
 const imageTextures = new Map<string, THREE.Texture>()
 
 /** A printed picture on a lit face: matte by day, glowing through the panel at night. */
-function imageMaterial(url: string, night: boolean) {
+function imageMaterial(url: string, night: boolean, light?: LightSettings) {
   let texture = imageTextures.get(url)
   if (!texture) {
     texture = new THREE.TextureLoader().load(url)
@@ -76,7 +83,7 @@ function imageMaterial(url: string, night: boolean) {
     }
     imageTextures.set(url, texture)
   }
-  return new THREE.MeshStandardMaterial({
+  const m = new THREE.MeshStandardMaterial({
     map: texture,
     roughness: 0.55,
     emissive: night ? new THREE.Color('#ffffff') : new THREE.Color('#000000'),
@@ -85,10 +92,12 @@ function imageMaterial(url: string, night: boolean) {
     polygonOffset: true,
     polygonOffsetFactor: -2,
   })
+  // A picture keeps its colours; only the light's tint and strength apply.
+  return night && light ? lightUp(m, { ...light, rainbow: false }, true) : m
 }
 
 export function Viewer(props: ViewerProps) {
-  const { parts, explodeMM, hidden, colors, night = false, grid = true, edges = false, frameKey, autoRotate = false, backdrop, scene: surround, captureRef, className, label } = props
+  const { parts, explodeMM, hidden, colors, night = false, light, grid = true, edges = false, frameKey, autoRotate = false, backdrop, scene: surround, captureRef, className, label } = props
   const hostRef = useRef<HTMLDivElement>(null)
   const stateRef = useRef<SceneState | null>(null)
   const sceneKey = sceneActive(surround) ? JSON.stringify(surround) : ''
@@ -145,7 +154,9 @@ export function Viewer(props: ViewerProps) {
     composer.addPass(bloom)
     composer.addPass(new OutputPass())
 
-    const state: SceneState = { renderer, scene, camera, controls, composer, bloom, model, grid: gridHelper, meshes: [], hemi, key, backdrop: null, surroundings: null }
+    const wallLights = new THREE.Group()
+    model.add(wallLights)
+    const state: SceneState = { renderer, scene, camera, controls, composer, bloom, model, grid: gridHelper, meshes: [], hemi, key, backdrop: null, surroundings: null, spots: [], wallLights, halo: null }
     stateRef.current = state
 
     const resize = () => {
@@ -174,6 +185,10 @@ export function Viewer(props: ViewerProps) {
       frame = requestAnimationFrame(tick)
       if (!visible) return
       controls.update()
+      if (latest.current.night && latest.current.light?.rainbow) {
+        RAINBOW.time.value = performance.now() / 1000
+        for (const l of wallLights.children) if (l instanceof THREE.PointLight) rainbowColor(l.position.x + model.position.x, l.color)
+      }
       if (latest.current.night) composer.render()
       else renderer.render(scene, camera)
       const onCallouts = latest.current.onCallouts
@@ -207,6 +222,8 @@ export function Viewer(props: ViewerProps) {
         if (edges) (edges.material as THREE.Material).dispose()
       }
       if (state.surroundings) disposeScene(state.surroundings)
+      if (state.halo) disposeHalo(state.halo)
+      for (const l of wallLights.children) (l as THREE.PointLight).dispose()
       scene.environment?.dispose()
       state.backdrop?.dispose()
       gridHelper.geometry.dispose()
@@ -248,6 +265,9 @@ export function Viewer(props: ViewerProps) {
     state.model.updateMatrixWorld(true)
     const box = new THREE.Box3()
     for (const { mesh } of state.meshes) box.expandByObject(mesh)
+    // The sign alone, without its surroundings, decides the glow spots and rainbow span.
+    const signBox = box.clone()
+    state.spots = glowSpots(parts, signBox)
     // Surroundings (wall, floor, hardware, person) sized from the sign itself.
     if (state.surroundings) disposeScene(state.surroundings)
     state.surroundings = null
@@ -257,10 +277,20 @@ export function Viewer(props: ViewerProps) {
       state.model.updateMatrixWorld(true)
       box.union(state.surroundings.userData.focus as THREE.Box3)
     }
+    if (state.halo) disposeHalo(state.halo)
+    state.halo = null
+    const wallZ = state.surroundings?.userData.wallZ as number | undefined
+    if (wallZ !== undefined) {
+      state.halo = haloPlane(parts, signBox, wallZ)
+      if (state.halo) state.model.add(state.halo)
+    }
     if (box.isEmpty()) return
     const size = box.getSize(new THREE.Vector3())
     const centre = box.getCenter(new THREE.Vector3())
     state.model.position.set(-centre.x, -centre.y, -centre.z)
+    // One full rainbow from the sign's left edge to its right, in world x.
+    RAINBOW.scale.value = 1 / Math.max(signBox.max.x - signBox.min.x, 1)
+    RAINBOW.offset.value = centre.x - signBox.min.x
 
     const span = Math.max(size.x, size.y, 20)
     state.grid.scale.setScalar(span * 1.6)
@@ -298,7 +328,7 @@ export function Viewer(props: ViewerProps) {
       mesh.position.z = part.explode * explodeMM
       const color = colors?.[part.code] ?? MATERIAL_COLORS[part.material]
       ;(mesh.material as THREE.Material).dispose()
-      mesh.material = part.image ? imageMaterial(part.image, night) : (part.glow && night ? glowMaterial(color) : makeMaterial(part.material, color, night, part.backlit))
+      mesh.material = part.image ? imageMaterial(part.image, night, light) : (part.glow && night ? glowMaterial(color) : makeMaterial(part.material, color, night, part.backlit, light))
       if (edges && !entry.edges) {
         entry.edges = new THREE.LineSegments(
           new THREE.EdgesGeometry(part.geometry, 35),
@@ -315,7 +345,31 @@ export function Viewer(props: ViewerProps) {
     state.key.intensity = night ? 0.25 : 2.2
     state.renderer.toneMappingExposure = night ? 0.9 : 1
     state.controls.autoRotate = autoRotate
-  }, [parts, explodeMM, hidden, colors, night, grid, edges, autoRotate, backdrop, sceneKey])
+    const glow = bloomFor(light?.spread ?? 0.25)
+    state.bloom.strength = glow.strength
+    state.bloom.radius = glow.radius
+    state.bloom.threshold = glow.threshold
+    // At night with a wall behind, the sign's light falls on it: a strong
+    // wash behind halo letters, a faint spill around front-lit ones.
+    for (const l of state.wallLights.children) (l as THREE.PointLight).dispose()
+    state.wallLights.clear()
+    if (state.halo) {
+      const halo = state.halo
+      ;(halo.material as THREE.Material).dispose()
+      halo.visible = Boolean(night && light && parts.some((p) => p.material === 'led' && !hidden?.has(p.code)))
+      const m = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ffffff', emissiveMap: halo.userData.texture as THREE.Texture, emissiveIntensity: 1.4, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+      halo.material = light ? lightUp(m, light, true) : m
+    }
+    if (night && light && state.surroundings) {
+      const strength = Math.min(2, Math.max(0.2, light.brightness))
+      for (const spot of state.spots) {
+        if (spot.codes.every((code) => hidden?.has(code))) continue
+        const l = new THREE.PointLight(light.color, (spot.rear ? 1 : 0.5) * strength * spot.size * spot.size, spot.size * 3, 2)
+        l.position.set(spot.x, spot.y, spot.z + spot.explode * explodeMM)
+        state.wallLights.add(l)
+      }
+    }
+  }, [parts, explodeMM, hidden, colors, night, light, grid, edges, autoRotate, backdrop, sceneKey])
 
   // Snapshot for the job sheet: render now, read back before the buffer clears.
   useEffect(() => {

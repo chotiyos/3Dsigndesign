@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import { FontOptions } from '../ui/FontOptions'
 import { containModalFocus } from '../ui/modalFocus'
 import { READY_FILES } from '../data/shop'
@@ -19,7 +19,7 @@ import { fontFromArrayBuffer, loadFont, type LoadedFont } from '../lib/hb'
 import { applyMaterials, buildStyle, cleanValues, findStyle, GROUPS, lipHost, PLASTIC, STYLES, type MaterialId, type SignPart, type StyleGroup } from '../lib/styles'
 import { Link, useLocation, useTitle } from '../router'
 import { consumedEditorUrl } from '../lib/router'
-import { MATERIAL_COLORS, MATERIAL_NAMES } from '../three/materials'
+import { DEFAULT_LIGHT, LIGHT_COLOURS, MATERIAL_COLORS, MATERIAL_NAMES, type LightSettings } from '../three/materials'
 import { Viewer } from '../three/Viewer'
 import { MOUNT_HEIGHT, MOUNTS, sceneActive, type SceneOptions } from '../three/scene'
 import { Icon } from '../ui/Icon'
@@ -266,6 +266,8 @@ export default function Editor() {
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null)
   const [surround, setSurround] = useState<SceneOptions>({ mount: 'none', person: false, heightMM: MOUNT_HEIGHT.wall })
   const [sceneOpen, setSceneOpen] = useState(false)
+  const [lightOpen, setLightOpen] = useState(false)
+  const [light, setLight] = useState<LightSettings>(DEFAULT_LIGHT)
 
   const style = findStyle(draft.styleId)
   const values = cleanValues(style, draft.values[style.id])
@@ -731,13 +733,16 @@ export default function Editor() {
     setSelectedBlock(id)
   }
   const scenePanel = useRef<HTMLElement>(null)
+  const lightPanel = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (!sceneOpen || !scenePanel.current) return
-    const panel = scenePanel.current
+    const panel = sceneOpen ? scenePanel.current : lightOpen ? lightPanel.current : null
+    if (!panel) return
     const previous = panel.ownerDocument.activeElement as HTMLElement | null
     panel.focus()
     return () => { if (previous?.isConnected) previous.focus() }
-  }, [sceneOpen])
+  }, [sceneOpen, lightOpen])
+  const litStyle = parts.some((p) => p.material === 'led' || p.material === 'opal' || p.material === 'opalprint' || (p.backlit ?? 0) > 0 || p.image)
+  const halo = parts.some((p) => p.material === 'led') && (surround.mount === 'none')
   const sizeLabel = draft.source === 'text' ? 'ขนาดตัวอักษร (ขนาดฟอนต์)' : 'ความสูงชิ้นงาน'
   const exact = (label: string, axis: 'w' | 'h') => (
     <Range
@@ -814,6 +819,7 @@ export default function Editor() {
           hidden={hidden}
           colors={draft.colors}
           night={night}
+          light={light}
           grid={grid}
           edges={edges}
           backdrop={backdrop}
@@ -864,10 +870,43 @@ export default function Editor() {
               </small>
             </section>
           )}
+          {lightOpen && (
+            <section ref={lightPanel} tabIndex={-1} id="light-panel" className="ed-scene ed-light" aria-label="แสงไฟ" onKeyDown={(e) => e.key === 'Escape' && setLightOpen(false)}>
+              <div className="ed-scene-head">
+                <span className="option-title">แสงไฟ</span>
+                <button type="button" className="ed-scene-close" aria-label="ปิดแผงแสงไฟ" onClick={() => setLightOpen(false)}><Icon name="close" size={16} /></button>
+              </div>
+              <div className="light-swatches" role="group" aria-label="สีไฟ">
+                {LIGHT_COLOURS.map((c) => (
+                  <button key={c.color} type="button" className="light-swatch" style={{ '--swatch': c.color } as CSSProperties} aria-pressed={!light.rainbow && light.color === c.color} aria-label={c.label} title={c.label} onClick={() => setLight((l) => ({ ...l, color: c.color, rainbow: false }))} />
+                ))}
+                <button type="button" className="light-swatch light-rainbow" aria-pressed={light.rainbow} aria-label="สีรุ้งไล่สี" title="สีรุ้งไล่สี" onClick={() => setLight((l) => ({ ...l, rainbow: !l.rainbow }))} />
+                <label className="light-swatch light-custom" title="เลือกสีเอง">
+                  <input type="color" value={light.color} aria-label="เลือกสีไฟเอง" onChange={(e) => setLight((l) => ({ ...l, color: e.target.value, rainbow: false }))} />
+                </label>
+              </div>
+              <small className="light-name" aria-live="polite">{light.rainbow ? 'สีรุ้งไล่สี (แบบไฟ RGB)' : (LIGHT_COLOURS.find((c) => c.color === light.color)?.label ?? `สีที่เลือกเอง ${light.color}`)}</small>
+              <Range label="ความสว่าง" unit="%" value={Math.round(light.brightness * 100)} min={20} max={200} step={5} onChange={(v) => setLight((l) => ({ ...l, brightness: v / 100 }))} />
+              <Range label="ความฟุ้งของแสง" unit="%" value={Math.round(light.spread * 100)} min={0} max={100} step={5} onChange={(v) => setLight((l) => ({ ...l, spread: v / 100 }))} />
+              <div className="ed-light-foot">
+                <button type="button" className="btn btn-ghost" onClick={() => setLight(DEFAULT_LIGHT)}>ค่าเริ่มต้น</button>
+                {halo && (
+                  <button type="button" className="btn btn-ghost" onClick={() => setSurround((s) => ({ ...s, mount: 'standoff', heightMM: MOUNT_HEIGHT.standoff }))}>ดูแสงบนผนัง</button>
+                )}
+              </div>
+              <small className="range-hint">
+                {litStyle ? 'ภาพจำลองบนจอ สีและความสว่างจริงขึ้นกับรุ่นไฟ LED และแผ่นหน้า' : 'แบบนี้ไม่มีไฟในตัว ลองเลือกแบบในกลุ่มป้ายไฟเพื่อดูแสง'}
+              </small>
+            </section>
+          )}
           <div className="ed-tools" role="group" aria-label="มุมมอง">
             <button type="button" className="tool" aria-label="ดูตอนเปิดไฟกลางคืน" aria-pressed={night} onClick={() => setNight(!night)} title="ดูตอนเปิดไฟกลางคืน">
               <Icon name={night ? 'moon' : 'sun'} />
               <span>{night ? 'กลางคืน' : 'กลางวัน'}</span>
+            </button>
+            <button type="button" className="tool" aria-label="แสงไฟ" aria-expanded={lightOpen} aria-controls="light-panel" onClick={() => { const open = !lightOpen; setLightOpen(open); if (open) { setNight(true); setSceneOpen(false) } }} title="เลือกสีไฟ ความสว่าง และความฟุ้ง">
+              <Icon name="bulb" />
+              <span>แสงไฟ</span>
             </button>
             <button type="button" className="tool" aria-label="แสดงเส้นขอบ" aria-pressed={edges} onClick={() => setEdges(!edges)} title="แสดงเส้นขอบ">
               <Icon name="edges" />
@@ -877,7 +916,7 @@ export default function Editor() {
               <Icon name="grid" />
               <span>ตาราง</span>
             </button>
-            <button type="button" className="tool" aria-label="ฉากจริง" aria-pressed={sceneActive(surround)} aria-expanded={sceneOpen} aria-controls="scene-panel" onClick={() => setSceneOpen(!sceneOpen)} title="ดูป้ายในที่ติดตั้งจริง">
+            <button type="button" className="tool" aria-label="ฉากจริง" aria-pressed={sceneActive(surround)} aria-expanded={sceneOpen} aria-controls="scene-panel" onClick={() => { setSceneOpen(!sceneOpen); setLightOpen(false) }} title="ดูป้ายในที่ติดตั้งจริง">
               <Icon name="scene" />
               <span>ฉากจริง</span>
             </button>
